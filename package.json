@@ -1,0 +1,12 @@
+{
+  "name": "dunhuang-fading-sim",
+  "version": "1.0.0",
+  "description": "敦煌壁画颜料褪色模拟全栈应用",
+  "scripts": {
+    "start": "node server/index.js"
+  },
+  "dependencies": {
+    "sql.js": "^1.11.0",
+    "express": "^4.21.0"
+  }
+}

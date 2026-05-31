@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>敦煌壁画颜料褪色模拟 - 文物保护工程化平台</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    background: linear-gradient(135deg, #1a1208 0%, #2d1f0e 50%, #1a1208 100%);
+    color: #e8d5b0;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  header {
+    text-align: center;
+    padding: 16px 0 8px;
+    background: linear-gradient(180deg, rgba(45,31,14,0.95) 0%, transparent 100%);
+    border-bottom: 1px solid #3d2d15;
+    position: relative;
+    z-index: 100;
+  }
+  header h1 {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 6px;
+    color: #f0c75e;
+    text-shadow: 0 0 20px rgba(240,199,94,0.3);
+  }
+  header p {
+    font-size: 12px;
+    color: #a08050;
+    margin-top: 3px;
+    letter-spacing: 2px;
+  }
+  .main-container {
+    display: grid;
+    grid-template-columns: 340px 1fr 360px;
+    gap: 12px;
+    max-width: 1800px;
+    margin: 0 auto;
+    padding: 12px 16px;
+    min-height: calc(100vh - 80px);
+  }
+  .canvas-section {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .canvas-wrapper {
+    position: relative;
+    border: 2px solid #5a4320;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #0d0a04;
+    box-shadow: 0 0 40px rgba(90,67,32,0.3), inset 0 0 60px rgba(0,0,0,0.5);
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    image-rendering: auto;
+  }
+  .canvas-overlay {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .status-badge {
+    background: rgba(26,18,8,0.85);
+    border: 1px solid #5a4320;
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #60d060;
+    animation: pulse 2s infinite;
+  }
+  .status-dot.paused { background: #f0c75e; animation: none; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .control-panel, .right-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    max-height: calc(100vh - 100px);
+    padding-right: 4px;
+  }
+  .control-panel::-webkit-scrollbar, .right-panel::-webkit-scrollbar {
+    width: 4px;
+  }
+  .control-panel::-webkit-scrollbar-thumb, .right-panel::-webkit-scrollbar-thumb {
+    background: #5a4320;
+    border-radius: 2px;
+  }
+  .panel {
+    background: linear-gradient(135deg, rgba(45,31,14,0.9) 0%, rgba(26,18,8,0.95) 100%);
+    border: 1px solid #5a4320;
+    border-radius: 8px;
+    padding: 14px;
+    backdrop-filter: blur(10px);
+  }
+  .panel h3 {
+    font-size: 14px;
+    color: #f0c75e;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #3d2d15;
+    letter-spacing: 2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel h3 .icon {
+    font-size: 16px;
+  }
+  .slider-group {
+    margin-bottom: 12px;
+  }
+  .slider-group label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 5px;
+    color: #c0a070;
+    align-items: center;
+  }
+  .slider-group label .val {
+    color: #f0c75e;
+    font-weight: 600;
+    font-family: monospace;
+    background: rgba(240,199,94,0.1);
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #3d2d15 0%, #5a4320 100%);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f0c75e 0%, #d4a845 100%);
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(240,199,94,0.6);
+    transition: transform 0.2s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.1);
+  }
+  .quick-presets {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .preset-btn {
+    padding: 6px 8px;
+    font-size: 11px;
+    background: #2a1f0e;
+    border: 1px solid #3d2d15;
+    border-radius: 4px;
+    color: #a08050;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .preset-btn:hover {
+    background: #3d2d15;
+    color: #f0c75e;
+    border-color: #5a4320;
+  }
+  .preset-btn.active {
+    background: #5a4320;
+    color: #f0c75e;
+    border-color: #f0c75e;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border: 1px solid #5a4320;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #3d2d15 0%, #2d1f0e 100%);
+    color: #e8d5b0;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-weight: 500;
+  }
+  .btn:hover {
+    background: linear-gradient(135deg, #5a4320 0%, #3d2d15 100%);
+    color: #f0c75e;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #5a4320 0%, #3d2d15 100%);
+    color: #f0c75e;
+    border-color: #f0c75e;
+  }
+  .btn-primary:hover {
+    background: linear-gradient(135deg, #f0c75e 0%, #d4a845 100%);
+    color: #1a1208;
+  }
+  .btn-success {
+    background: linear-gradient(135deg, #2e7d32 0%, #1b5e20 100%);
+    color: #fff;
+    border-color: #4caf50;
+  }
+  .btn-success:hover {
+    background: linear-gradient(135deg, #4caf50 0%, #2e7d32 100%);
+  }
+  .btn-danger {
+    background: linear-gradient(135deg, #c62828 0%, #8e0000 100%);
+    color: #fff;
+    border-color: #f44336;
+  }
+  .btn-danger:hover {
+    background: linear-gradient(135deg, #f44336 0%, #c62828 100%);
+  }
+  .btn-group {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    padding: 3px 0;
+    color: #a08050;
+    align-items: center;
+  }
+  .info-row .info-val {
+    color: #e8d5b0;
+    font-family: monospace;
+  }
+  .pigment-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .pigment-card {
+    background: rgba(0,0,0,0.2);
+    border: 1px solid #3d2d15;
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 11px;
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+  .pigment-card:hover {
+    border-color: #5a4320;
+    background: rgba(90,67,32,0.2);
+  }
+  .pigment-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .pigment-swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    border: 1px solid #5a4320;
+    flex-shrink: 0;
+  }
+  .pigment-name {
+    font-weight: 600;
+    color: #e8d5b0;
+    font-size: 12px;
+  }
+  .pigment-de {
+    margin-left: auto;
+    font-family: monospace;
+    font-size: 11px;
+  }
+  .pigment-bar {
+    height: 4px;
+    border-radius: 2px;
+    background: #1a1208;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .pigment-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s, background 0.3s;
+  }
+  .snapshot-list {
+    max-height: 120px;
+    overflow-y: auto;
+    font-size: 11px;
+  }
+  .snapshot-item {
+    padding: 6px 8px;
+    border-bottom: 1px solid #3d2d15;
+    cursor: pointer;
+    transition: background 0.2s;
+    border-radius: 4px;
+    margin-bottom: 2px;
+  }
+  .snapshot-item:hover {
+    background: rgba(90,67,32,0.3);
+  }
+  .snapshot-item .snap-desc {
+    color: #f0c75e;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .snapshot-item .snap-stats {
+    color: #90d090;
+    font-size: 10px;
+    margin-top: 2px;
+  }
+  .snapshot-item .snap-time {
+    color: #706040;
+    font-size: 10px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: linear-gradient(135deg, #5a4320 0%, #3d2d15 100%);
+    color: #f0c75e;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 13px;
+    opacity: 0;
+    transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    z-index: 9999;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+    border: 1px solid #f0c75e;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .speed-btns {
+    display: flex;
+    gap: 4px;
+  }
+  .speed-btns .btn {
+    flex: 1;
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+  .speed-btns .btn.active {
+    background: linear-gradient(135deg, #f0c75e 0%, #d4a845 100%);
+    color: #1a1208;
+    border-color: #f0c75e;
+  }
+  .metric-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    padding: 4px 0;
+    align-items: center;
+    border-bottom: 1px solid rgba(61,45,21,0.5);
+  }
+  .metric-row:last-child {
+    border-bottom: none;
+  }
+  .metric-label {
+    color: #a08050;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .metric-val {
+    color: #f0c75e;
+    font-family: monospace;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .metric-val.critical { color: #ff6b6b; text-shadow: 0 0 8px rgba(255,107,107,0.5); }
+  .metric-val.warn { color: #ffa94d; text-shadow: 0 0 8px rgba(255,169,77,0.5); }
+  .metric-val.good { color: #69db7c; text-shadow: 0 0 8px rgba(105,219,124,0.5); }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+  .tab {
+    flex: 1;
+    padding: 6px 8px;
+    font-size: 11px;
+    text-align: center;
+    background: #2a1f0e;
+    border: 1px solid #3d2d15;
+    border-radius: 6px;
+    cursor: pointer;
+    color: #807050;
+    transition: all 0.2s;
+    font-weight: 500;
+  }
+  .tab:hover {
+    background: #3d2d15;
+    color: #e8d5b0;
+  }
+  .tab.active {
+    background: linear-gradient(135deg, #5a4320 0%, #3d2d15 100%);
+    color: #f0c75e;
+    border-color: #5a4320;
+  }
+  .deltae-display {
+    text-align: center;
+    padding: 16px;
+    background: linear-gradient(135deg, rgba(240,199,94,0.1) 0%, rgba(240,199,94,0.05) 100%);
+    border-radius: 8px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(240,199,94,0.2);
+  }
+  .deltae-value {
+    font-size: 42px;
+    font-weight: 700;
+    font-family: monospace;
+    text-shadow: 0 0 20px currentColor;
+    line-height: 1;
+  }
+  .deltae-label {
+    font-size: 12px;
+    color: #a08050;
+    margin-top: 6px;
+    letter-spacing: 2px;
+  }
+  .disease-level-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 8px;
+  }
+  .predict-panel {
+    background: linear-gradient(135deg, rgba(46,125,50,0.1) 0%, rgba(27,94,32,0.1) 100%);
+    border: 1px solid rgba(76,175,80,0.3);
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 10px;
+  }
+  .predict-title {
+    font-size: 13px;
+    color: #69db7c;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .predict-input {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .predict-input input {
+    flex: 1;
+    padding: 8px 10px;
+    background: #1a1208;
+    border: 1px solid #3d2d15;
+    border-radius: 4px;
+    color: #e8d5b0;
+    font-size: 12px;
+  }
+  .predict-result {
+    font-size: 11px;
+  }
+  .predict-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(61,45,21,0.5);
+  }
+  .recommendation-item {
+    padding: 6px 8px;
+    margin: 4px 0;
+    border-radius: 4px;
+    font-size: 11px;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .recommendation-item.high {
+    background: rgba(244,67,54,0.2);
+    border-left: 3px solid #f44336;
+  }
+  .recommendation-item.medium {
+    background: rgba(255,152,0,0.2);
+    border-left: 3px solid #ff9800;
+  }
+  .recommendation-item.low {
+    background: rgba(76,175,80,0.2);
+    border-left: 3px solid #4caf50;
+  }
+  .env-indicators {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .env-indicator {
+    background: rgba(0,0,0,0.2);
+    border-radius: 6px;
+    padding: 8px;
+    text-align: center;
+  }
+  .env-indicator-label {
+    font-size: 10px;
+    color: #706040;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .env-indicator-value {
+    font-size: 16px;
+    font-weight: 600;
+    font-family: monospace;
+    margin-top: 2px;
+  }
+  .env-indicator-bar {
+    height: 3px;
+    background: #1a1208;
+    border-radius: 2px;
+    margin-top: 6px;
+    overflow: hidden;
+  }
+  .env-indicator-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s;
+  }
+  .view-toggle {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .view-toggle button {
+    flex: 1;
+    padding: 6px;
+    font-size: 11px;
+    background: #2a1f0e;
+    border: 1px solid #3d2d15;
+    border-radius: 4px;
+    color: #807050;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .view-toggle button:hover {
+    background: #3d2d15;
+    color: #e8d5b0;
+  }
+  .view-toggle button.active {
+    background: #5a4320;
+    color: #f0c75e;
+    border-color: #5a4320;
+  }
+  @media (max-width: 1400px) {
+    .main-container {
+      grid-template-columns: 300px 1fr 320px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>敦煌壁画颜料褪色模拟</h1>
+  <p>文物保护工程化平台 · 光化学降解 · 盐迁移酥碱 · 病害预测</p>
+</header>
+
+<div class="main-container">
+  <div class="control-panel">
+    <div class="panel">
+      <h3><span class="icon">🌡️</span> 环境参数</h3>
+      <div class="env-indicators">
+        <div class="env-indicator">
+          <div class="env-indicator-label">光照</div>
+          <div class="env-indicator-value" id="envLight">500</div>
+          <div class="env-indicator-bar">
+            <div class="env-indicator-fill" id="envLightBar" style="width:25%;background:#ffd54f;"></div>
+          </div>
+        </div>
+        <div class="env-indicator">
+          <div class="env-indicator-label">紫外线</div>
+          <div class="env-indicator-value" id="envUV">5%</div>
+          <div class="env-indicator-bar">
+            <div class="env-indicator-fill" id="envUVBar" style="width:33%;background:#e91e63;"></div>
+          </div>
+        </div>
+        <div class="env-indicator">
+          <div class="env-indicator-label">湿度</div>
+          <div class="env-indicator-value" id="envHum">50%</div>
+          <div class="env-indicator-bar">
+            <div class="env-indicator-fill" id="envHumBar" style="width:50%;background:#4fc3f7;"></div>
+          </div>
+        </div>
+        <div class="env-indicator">
+          <div class="env-indicator-label">温度</div>
+          <div class="env-indicator-value" id="envTemp">20°C</div>
+          <div class="env-indicator-bar">
+            <div class="env-indicator-fill" id="envTempBar" style="width:43%;background:#ef5350;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="slider-group">
+        <label>光照强度 <span class="val" id="lightVal">500 lux</span></label>
+        <input type="range" id="lightSlider" min="0" max="2000" value="500" step="10">
+      </div>
+      <div class="slider-group">
+        <label>UV紫外线 <span class="val" id="uvVal">5%</span></label>
+        <input type="range" id="uvSlider" min="1" max="15" value="5" step="1">
+      </div>
+      <div class="slider-group">
+        <label>相对湿度 <span class="val" id="humidityVal">50%</span></label>
+        <input type="range" id="humiditySlider" min="10" max="95" value="50" step="1">
+      </div>
+      <div class="slider-group">
+        <label>温度 <span class="val" id="tempVal">20°C</span></label>
+        <input type="range" id="tempSlider" min="5" max="45" value="20" step="1">
+      </div>
+      <div class="quick-presets">
+        <div class="preset-btn" data-preset="ideal">理想环境</div>
+        <div class="preset-btn" data-preset="museum">博物馆标准</div>
+        <div class="preset-btn" data-preset="highuv">高紫外线</div>
+        <div class="preset-btn" data-preset="highhum">高湿度</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3><span class="icon">⏯️</span> 模拟控制</h3>
+      <div class="btn-group">
+        <button class="btn btn-primary" id="btnPlay">▶ 播放</button>
+        <button class="btn" id="btnPause">⏸ 暂停</button>
+        <button class="btn btn-danger" id="btnReset">↺ 重置</button>
+      </div>
+      <div style="margin-top:12px;">
+        <label style="font-size:12px;color:#a08050;display:block;margin-bottom:6px;">模拟速度</label>
+        <div class="speed-btns">
+          <button class="btn" data-speed="1">1x</button>
+          <button class="btn" data-speed="10">10x</button>
+          <button class="btn active" data-speed="50">50x</button>
+          <button class="btn" data-speed="100">100x</button>
+        </div>
+      </div>
+      <div class="info-row" style="margin-top:12px;">
+        <span>模拟时间</span>
+        <span class="info-val" id="simYears">0.0 年</span>
+      </div>
+      <div class="info-row">
+        <span>盐结晶程度</span>
+        <span class="info-val" id="saltLevel">0%</span>
+      </div>
+      <div class="info-row">
+        <span>酥碱程度</span>
+        <span class="info-val" id="efflorescence">0%</span>
+      </div>
+      <div class="info-row">
+        <span>剥落程度</span>
+        <span class="info-val" id="flakingLevel">0%</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3><span class="icon">👁️</span> 视图模式</h3>
+      <div class="view-toggle">
+        <button class="active" data-view="normal">正常视图</button>
+        <button data-view="de">色差热力图</button>
+        <button data-view="salt">盐析分布</button>
+        <button data-view="uv">UV损伤</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="canvas-section">
+    <div class="canvas-wrapper">
+      <div class="canvas-overlay">
+        <div class="status-badge">
+          <div class="status-dot" id="statusDot"></div>
+          <span id="statusText">模拟运行中</span>
+        </div>
+        <div class="status-badge">
+          <span>🔬 分辨率: 900×650</span>
+        </div>
+      </div>
+      <canvas id="muralCanvas" width="900" height="650"></canvas>
+    </div>
+  </div>
+
+  <div class="right-panel">
+    <div class="panel">
+      <h3><span class="icon">📊</span> 实时色差监测</h3>
+      <div class="deltae-display">
+        <div class="deltae-value good" id="deltaeValue">0.00</div>
+        <div class="deltae-label">平均色差值 ΔE (CIE76)</div>
+        <div class="disease-level-badge" id="diseaseBadge" style="background:#69db7c33;color:#69db7c;">完好</div>
+      </div>
+      <div class="metric-row">
+        <span class="metric-label">最大ΔE</span>
+        <span class="metric-val" id="maxDeltaE">0.00</span>
+      </div>
+      <div class="metric-row">
+        <span class="metric-label">最小ΔE</span>
+        <span class="metric-val" id="minDeltaE">0.00</span>
+      </div>
+      <div class="metric-row">
+        <span class="metric-label">褪色速率</span>
+        <span class="metric-val" id="fadingRate">0.00 ΔE/年</span>
+      </div>
+      <div class="metric-row">
+        <span class="metric-label">病害等级</span>
+        <span class="metric-val good" id="diseaseLevel">完好</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3><span class="icon">🎨</span> 颜料状态</h3>
+      <div class="pigment-grid" id="pigmentGrid"></div>
+    </div>
+
+    <div class="panel">
+      <h3><span class="icon">🔮</span> 病害预测</h3>
+      <div class="predict-input">
+        <input type="number" id="predictYears" value="50" min="1" max="500" placeholder="预测年数">
+        <button class="btn btn-success" id="btnPredict">预测</button>
+      </div>
+      <div id="predictResult" class="predict-result"></div>
+    </div>
+
+    <div class="panel">
+      <h3><span class="icon">💾</span> 褪色快照</h3>
+      <div class="btn-group">
+        <button class="btn btn-primary" id="btnSnapshot">保存快照</button>
+        <button class="btn" id="btnExport">导出数据</button>
+      </div>
+      <div class="snapshot-list" id="snapshotList" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="panel">
+      <h3><span class="icon">📋</span> 保护建议</h3>
+      <div id="recommendations">
+        <div class="recommendation-item low">
+          <strong>✓</strong>
+          <span>当前环境参数适宜，请继续保持监测</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="heritage-framework.js"></script>
+<script>
+(function() {
+
+const CANVAS_W = 900;
+const CANVAS_H = 650;
+
+const { MuralDeteriorationEngine } = CulturalHeritageFramework;
+const PIGMENTS = CulturalHeritageFramework.PIGMENTS;
+
+const MURAL_REGIONS = [];
+
+function initMuralRegions() {
+  MURAL_REGIONS.length = 0;
+  MURAL_REGIONS.push({ type: 'rect', x: 0, y: 0, w: CANVAS_W, h: CANVAS_H, pigment: 'gypsum', density: 1.0 });
+
+  MURAL_REGIONS.push({ type: 'rect', x: 20, y: 20, w: 860, h: 610, pigment: 'ochre', density: 0.25 });
+
+  const drawBodhisattva = (cx, cy, scale = 1) => {
+    const s = scale;
+    MURAL_REGIONS.push({ type: 'ellipse', cx: cx, cy: cy - 150*s, rx: 80*s, ry: 100*s, pigment: 'white', density: 0.9 });
+    MURAL_REGIONS.push({ type: 'ellipse', cx: cx, cy: cy - 150*s, rx: 60*s, ry: 80*s, pigment: 'cinnabar', density: 0.85 });
+    MURAL_REGIONS.push({ type: 'ellipse', cx: cx, cy: cy - 135*s, rx: 40*s, ry: 50*s, pigment: 'minium', density: 0.9 });
+    MURAL_REGIONS.push({ type: 'circle', cx: cx - 20*s, cy: cy - 155*s, r: 8*s, pigment: 'azurite', density: 0.7 });
+    MURAL_REGIONS.push({ type: 'circle', cx: cx + 20*s, cy: cy - 155*s, r: 8*s, pigment: 'azurite', density: 0.7 });
+    MURAL_REGIONS.push({ type: 'rect', x: cx - 100*s, y: cy - 60*s, w: 200*s, h: 200*s, pigment: 'malachite', density: 0.7 });
+    MURAL_REGIONS.push({ type: 'rect', x: cx - 80*s, y: cy - 40*s, w: 160*s, h: 160*s, pigment: 'azurite', density: 0.5 });
+    MURAL_REGIONS.push({ type: 'rect', x: cx - 60*s, y: cy + 80*s, w: 120*s, h: 80*s, pigment: 'orpiment', density: 0.6 });
+    MURAL_REGIONS.push({ type: 'circle', cx: cx, cy: cy + 120*s, r: 25*s, pigment: 'minium', density: 0.7 });
+  };
+
+  drawBodhisattva(225, 325, 0.85);
+  drawBodhisattva(675, 325, 0.85);
+
+  MURAL_REGIONS.push({ type: 'rect', x: 380, y: 100, w: 140, h: 180, pigment: 'white', density: 0.8 });
+  MURAL_REGIONS.push({ type: 'ellipse', cx: 450, cy: 160, rx: 50, ry: 60, pigment: 'cinnabar', density: 0.8 });
+  MURAL_REGIONS.push({ type: 'ellipse', cx: 450, cy: 160, rx: 30, ry: 35, pigment: 'orpiment', density: 0.9 });
+  MURAL_REGIONS.push({ type: 'rect', x: 390, y: 220, w: 120, h: 60, pigment: 'malachite', density: 0.75 });
+
+  MURAL_REGIONS.push({ type: 'rect', x: 50, y: 560, w: 800, h: 6, pigment: 'cinnabar', density: 0.7 });
+  MURAL_REGIONS.push({ type: 'rect', x: 50, y: 80, w: 800, h: 6, pigment: 'minium', density: 0.6 });
+  MURAL_REGIONS.push({ type: 'rect', x: 50, y: 80, w: 6, h: 486, pigment: 'cinnabar', density: 0.6 });
+  MURAL_REGIONS.push({ type: 'rect', x: 844, y: 80, w: 6, h: 486, pigment: 'cinnabar', density: 0.6 });
+
+  for (let i = 0; i < 5; i++) {
+    MURAL_REGIONS.push({ type: 'rect', x: 100 + i * 170, y: 490, w: 150, h: 50, pigment: 'azurite', density: 0.4 });
+    MURAL_REGIONS.push({ type: 'circle', cx: 175 + i * 170, cy: 515, r: 15, pigment: 'orpiment', density: 0.5 });
+  }
+}
+
+const deteriorationEngine = new MuralDeteriorationEngine();
+const canvas = document.getElementById('muralCanvas');
+const ctx = canvas.getContext('2d');
+const offCanvas = document.createElement('canvas');
+offCanvas.width = CANVAS_W;
+offCanvas.height = CANVAS_H;
+const offCtx = offCanvas.getContext('2d');
+
+let muralImageData = null;
+const saltCrystalPositions = [];
+const flakingPositions = [];
+const uvDamagePositions = [];
+let viewMode = 'normal';
+let previousDeltaE = 0;
+
+function generateBaseTexture() {
+  offCtx.fillStyle = '#1a1208';
+  offCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+  for (let i = 0; i < 12000; i++) {
+    const x = Math.random() * CANVAS_W;
+    const y = Math.random() * CANVAS_H;
+    const r = Math.random() * 2.5 + 0.3;
+    const a = Math.random() * 0.18;
+    offCtx.fillStyle = `rgba(${130 + Math.random()*70}, ${100 + Math.random()*60}, ${60 + Math.random()*50}, ${a})`;
+    offCtx.beginPath();
+    offCtx.arc(x, y, r, 0, Math.PI * 2);
+    offCtx.fill();
+  }
+
+  for (let i = 0; i < 400; i++) {
+    const x = Math.random() * CANVAS_W;
+    const y = Math.random() * CANVAS_H;
+    const w = Math.random() * 100 + 15;
+    const h = Math.random() * 2.5 + 0.5;
+    offCtx.fillStyle = `rgba(${110 + Math.random()*50}, ${80 + Math.random()*40}, ${40 + Math.random()*30}, ${Math.random()*0.08})`;
+    offCtx.fillRect(x, y, w, h);
+  }
+
+  for (let i = 0; i < 30; i++) {
+    const x = Math.random() * CANVAS_W;
+    const y = Math.random() * CANVAS_H;
+    offCtx.strokeStyle = `rgba(${100 + Math.random()*40}, ${70 + Math.random()*30}, ${40 + Math.random()*20}, ${Math.random()*0.1})`;
+    offCtx.lineWidth = Math.random() * 1.5 + 0.3;
+    offCtx.beginPath();
+    offCtx.moveTo(x, y);
+    let cx = x, cy = y;
+    for (let j = 0; j < 12; j++) {
+      cx += (Math.random() - 0.5) * 30;
+      cy += (Math.random() - 0.3) * 25;
+      offCtx.lineTo(cx, cy);
+    }
+    offCtx.stroke();
+  }
+
+  muralImageData = offCtx.getImageData(0, 0, CANVAS_W, CANVAS_H);
+
+  saltCrystalPositions.length = 0;
+  flakingPositions.length = 0;
+  uvDamagePositions.length = 0;
+
+  for (let i = 0; i < 500; i++) {
+    saltCrystalPositions.push({
+      x: Math.random() * CANVAS_W,
+      y: Math.random() * CANVAS_H,
+      r: Math.random() * 5 + 1.5,
+      a: Math.random() * 0.35,
+      rot: Math.random() * Math.PI * 2
+    });
+  }
+
+  for (let i = 0; i < 150; i++) {
+    flakingPositions.push({
+      x: Math.random() * CANVAS_W,
+      y: Math.random() * CANVAS_H,
+      w: Math.random() * 25 + 6,
+      h: Math.random() * 18 + 4,
+      rot: Math.random() * Math.PI * 2
+    });
+  }
+
+  for (let i = 0; i < 800; i++) {
+    uvDamagePositions.push({
+      x: Math.random() * CANVAS_W,
+      y: Math.random() * CANVAS_H,
+      r: Math.random() * 3 + 0.5
+    });
+  }
+}
+
+function hexFromRGB(rgb) {
+  return '#' + rgb.map(c => Math.round(c).toString(16).padStart(2, '0')).join('');
+}
+
+function getDeteriorationColor(level) {
+  if (level < 0.15) return '#69db7c';
+  if (level < 0.3) return '#a9e34b';
+  if (level < 0.5) return '#ffd43b';
+  if (level < 0.7) return '#ffa94d';
+  return '#ff6b6b';
+}
+
+function renderMural() {
+  ctx.putImageData(muralImageData, 0, 0);
+
+  if (viewMode === 'de') {
+    renderDEHeatmap();
+  } else if (viewMode === 'salt') {
+    renderSaltHeatmap();
+  } else if (viewMode === 'uv') {
+    renderUVDamageHeatmap();
+  } else {
+    renderNormalView();
+  }
+
+  renderFrame();
+}
+
+function renderNormalView() {
+  const saltSt = deteriorationEngine.getSaltState();
+
+  MURAL_REGIONS.forEach(region => {
+    const p = PIGMENTS.find(pg => pg.id === region.pigment);
+    const st = deteriorationEngine.getPigmentState(region.pigment);
+    if (!p || !st) return;
+
+    const rgb = st.currentRGB;
+    const alpha = region.density * (1 - st.deteriorationLevel * 0.4) * (1 - saltSt.flakingLevel * 0.2);
+
+    ctx.fillStyle = `rgba(${Math.round(rgb[0])},${Math.round(rgb[1])},${Math.round(rgb[2])},${alpha})`;
+
+    if (region.type === 'rect') {
+      ctx.fillRect(region.x, region.y, region.w, region.h);
+    } else if (region.type === 'circle') {
+      ctx.beginPath();
+      ctx.arc(region.cx, region.cy, region.r, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (region.type === 'ellipse') {
+      ctx.beginPath();
+      ctx.ellipse(region.cx, region.cy, region.rx, region.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  renderSaltEfflorescence();
+  renderDeteriorationSpots();
+  renderFlaking();
+  renderUVDamage();
+}
+
+function renderDEHeatmap() {
+  ctx.fillStyle = 'rgba(26, 18, 8, 0.85)';
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+  MURAL_REGIONS.forEach(region => {
+    const p = PIGMENTS.find(pg => pg.id === region.pigment);
+    const st = deteriorationEngine.getPigmentState(region.pigment);
+    if (!p || !st) return;
+
+    const deNorm = Math.min(st.deltaE / 40, 1);
+    const color = getDeteriorationColor(deNorm);
+
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.6 + deNorm * 0.3;
+
+    if (region.type === 'rect') {
+      ctx.fillRect(region.x, region.y, region.w, region.h);
+    } else if (region.type === 'circle') {
+      ctx.beginPath();
+      ctx.arc(region.cx, region.cy, region.r, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (region.type === 'ellipse') {
+      ctx.beginPath();
+      ctx.ellipse(region.cx, region.cy, region.rx, region.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 14px Microsoft YaHei';
+  ctx.fillText('色差值ΔE热力图', 30, 50);
+
+  const legendX = 30, legendY = 70, legendW = 200, legendH = 12;
+  const gradient = ctx.createLinearGradient(legendX, legendY, legendX + legendW, legendY);
+  gradient.addColorStop(0, '#69db7c');
+  gradient.addColorStop(0.25, '#a9e34b');
+  gradient.addColorStop(0.5, '#ffd43b');
+  gradient.addColorStop(0.75, '#ffa94d');
+  gradient.addColorStop(1, '#ff6b6b');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(legendX, legendY, legendW, legendH);
+  ctx.fillStyle = '#a08050';
+  ctx.font = '10px Microsoft YaHei';
+  ctx.fillText('0', legendX, legendY + legendH + 12);
+  ctx.fillText('40+', legendX + legendW - 20, legendY + legendH + 12);
+  ctx.fillText('ΔE', legendX + legendW / 2 - 8, legendY + legendH + 12);
+}
+
+function renderSaltHeatmap() {
+  ctx.fillStyle = 'rgba(26, 18, 8, 0.85)';
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+  const saltSt = deteriorationEngine.getSaltState();
+
+  MURAL_REGIONS.forEach(region => {
+    const p = PIGMENTS.find(pg => pg.id === region.pigment);
+    const st = deteriorationEngine.getPigmentState(region.pigment);
+    if (!p || !st) return;
+
+    const saltNorm = Math.min(st.saltDamageLevel, 1);
+    ctx.globalAlpha = 0.4 + saltNorm * 0.5;
+
+    const r = Math.round(255 * (0.5 + saltNorm * 0.5));
+    const g = Math.round(250 * (1 - saltNorm * 0.3));
+    const b = Math.round(220 * (1 - saltNorm * 0.5));
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+
+    if (region.type === 'rect') {
+      ctx.fillRect(region.x, region.y, region.w, region.h);
+    } else if (region.type === 'circle') {
+      ctx.beginPath();
+      ctx.arc(region.cx, region.cy, region.r, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (region.type === 'ellipse') {
+      ctx.beginPath();
+      ctx.ellipse(region.cx, region.cy, region.rx, region.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  ctx.globalAlpha = 1;
+
+  if (saltSt.efflorescence > 0.1) {
+    const count = Math.floor(saltSt.efflorescence * 300);
+    for (let i = 0; i < count && i < saltCrystalPositions.length; i++) {
+      const sp = saltCrystalPositions[i];
+      ctx.fillStyle = `rgba(255, 255, 255, ${saltSt.efflorescence * sp.a})`;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r * (1 + saltSt.efflorescence), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 14px Microsoft YaHei';
+  ctx.fillText('盐析/酥碱分布', 30, 50);
+  ctx.fillStyle = '#f0c75e';
+  ctx.font = '12px Microsoft YaHei';
+  ctx.fillText(`结晶: ${(saltSt.crystalLevel * 100).toFixed(0)}%  酥碱: ${(saltSt.efflorescence * 100).toFixed(0)}%  剥落: ${(saltSt.flakingLevel * 100).toFixed(0)}%`, 30, 75);
+}
+
+function renderUVDamageHeatmap() {
+  ctx.fillStyle = 'rgba(26, 18, 8, 0.85)';
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+  MURAL_REGIONS.forEach(region => {
+    const p = PIGMENTS.find(pg => pg.id === region.pigment);
+    const st = deteriorationEngine.getPigmentState(region.pigment);
+    if (!p || !st) return;
+
+    const uvNorm = Math.min(st.uvDamageLevel, 1);
+    ctx.globalAlpha = 0.3 + uvNorm * 0.6;
+
+    const r = Math.round(200 * (0.3 + uvNorm * 0.7));
+    const g = Math.round(100 * (1 - uvNorm * 0.5));
+    const b = Math.round(200 * (1 - uvNorm * 0.3));
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+
+    if (region.type === 'rect') {
+      ctx.fillRect(region.x, region.y, region.w, region.h);
+    } else if (region.type === 'circle') {
+      ctx.beginPath();
+      ctx.arc(region.cx, region.cy, region.r, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (region.type === 'ellipse') {
+      ctx.beginPath();
+      ctx.ellipse(region.cx, region.cy, region.rx, region.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 14px Microsoft YaHei';
+  ctx.fillText('UV光损伤分布', 30, 50);
+
+  const legendX = 30, legendY = 70, legendW = 200, legendH = 12;
+  const gradient = ctx.createLinearGradient(legendX, legendY, legendX + legendW, legendY);
+  gradient.addColorStop(0, 'rgb(100, 100, 140)');
+  gradient.addColorStop(1, 'rgb(200, 100, 200)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(legendX, legendY, legendW, legendH);
+  ctx.fillStyle = '#a08050';
+  ctx.font = '10px Microsoft YaHei';
+  ctx.fillText('低', legendX, legendY + legendH + 12);
+  ctx.fillText('高UV损伤', legendX + legendW - 50, legendY + legendH + 12);
+}
+
+function renderSaltEfflorescence() {
+  const saltSt = deteriorationEngine.getSaltState();
+  if (saltSt.efflorescence < 0.05 && saltSt.crystalLevel < 0.1) return;
+
+  const saltIntensity = (saltSt.efflorescence + saltSt.crystalLevel) / 2;
+  const count = Math.floor(saltIntensity * 350);
+
+  for (let i = 0; i < count && i < saltCrystalPositions.length; i++) {
+    const sp = saltCrystalPositions[i];
+    const alpha = saltIntensity * sp.a * 0.7;
+    const size = sp.r * (0.6 + saltIntensity * 1.8);
+
+    ctx.fillStyle = `rgba(255, 253, 248, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, size, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (saltIntensity > 0.25) {
+      ctx.fillStyle = `rgba(255, 250, 235, ${alpha * 0.35})`;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, size * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (saltIntensity > 0.55) {
+    ctx.strokeStyle = `rgba(255, 255, 255, ${(saltIntensity - 0.55) * 0.35})`;
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 25; i++) {
+      const sp = saltCrystalPositions[i * 20];
+      if (!sp) continue;
+      ctx.beginPath();
+      ctx.moveTo(sp.x, sp.y);
+      ctx.lineTo(sp.x + 10, sp.y + 15);
+      ctx.lineTo(sp.x + 5, sp.y + 25);
+      ctx.stroke();
+    }
+  }
+}
+
+function renderDeteriorationSpots() {
+  PIGMENTS.forEach(p => {
+    const st = deteriorationEngine.getPigmentState(p.id);
+    if (st.deteriorationLevel < 0.08) return;
+
+    MURAL_REGIONS.forEach(region => {
+      if (region.pigment !== p.id) return;
+      if (region.type !== 'rect' && region.type !== 'ellipse') return;
+
+      const density = st.deteriorationLevel;
+      const spots = Math.floor(density * 60);
+
+      for (let i = 0; i < spots; i++) {
+        let sx, sy, sw, sh;
+        if (region.type === 'rect') {
+          sx = region.x + Math.random() * region.w;
+          sy = region.y + Math.random() * region.h;
+          sw = region.w;
+          sh = region.h;
+        } else {
+          const angle = Math.random() * Math.PI * 2;
+          const rad = Math.random() * 0.8;
+          sx = region.cx + Math.cos(angle) * region.rx * rad;
+          sy = region.cy + Math.sin(angle) * region.ry * rad;
+          sw = region.rx * 2;
+          sh = region.ry * 2;
+        }
+        const sr = Math.random() * (5 + density * 12) + 1.5;
+        ctx.fillStyle = `rgba(${160 + Math.random()*60}, ${140 + Math.random()*50}, ${100 + Math.random()*40}, ${density * 0.4 + Math.random() * 0.12})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (st.migrationLevel > 0.12) {
+        const cracks = Math.floor(st.migrationLevel * 25);
+        for (let i = 0; i < cracks; i++) {
+          let cx, cy;
+          if (region.type === 'rect') {
+            cx = region.x + Math.random() * region.w;
+            cy = region.y + Math.random() * region.h;
+          } else {
+            const angle = Math.random() * Math.PI * 2;
+            const rad = Math.random() * 0.7;
+            cx = region.cx + Math.cos(angle) * region.rx * rad;
+            cy = region.cy + Math.sin(angle) * region.ry * rad;
+          }
+          const cl = Math.random() * 50 + 10;
+          ctx.strokeStyle = `rgba(60, 40, 20, ${st.migrationLevel * 0.55})`;
+          ctx.lineWidth = 0.6 + Math.random() * 0.9;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          let px = cx, py = cy;
+          for (let j = 0; j < 7; j++) {
+            px += (Math.random() - 0.5) * cl * 0.45;
+            py += (Math.random() - 0.25) * cl * 0.4;
+            ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+      }
+    });
+  });
+}
+
+function renderFlaking() {
+  const saltSt = deteriorationEngine.getSaltState();
+  if (saltSt.flakingLevel < 0.12) return;
+
+  const flakeIntensity = saltSt.flakingLevel;
+  const count = Math.floor(flakeIntensity * 100);
+
+  for (let i = 0; i < count && i < flakingPositions.length; i++) {
+    const fp = flakingPositions[i];
+    const alpha = flakeIntensity * 0.5;
+
+    ctx.save();
+    ctx.translate(fp.x + fp.w/2, fp.y + fp.h/2);
+    ctx.rotate(fp.rot);
+
+    ctx.fillStyle = `rgba(35, 25, 15, ${alpha})`;
+    ctx.fillRect(-fp.w/2, -fp.h/2, fp.w, fp.h);
+
+    ctx.strokeStyle = `rgba(90, 70, 40, ${alpha * 0.6})`;
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(-fp.w/2, -fp.h/2, fp.w, fp.h);
+
+    ctx.restore();
+  }
+}
+
+function renderUVDamage() {
+  let totalUVDamage = 0;
+  PIGMENTS.forEach(p => {
+    totalUVDamage += deteriorationEngine.getPigmentState(p.id).uvDamageLevel;
+  });
+  totalUVDamage /= PIGMENTS.length;
+
+  if (totalUVDamage < 0.15) return;
+
+  const count = Math.floor(totalUVDamage * 400);
+  for (let i = 0; i < count && i < uvDamagePositions.length; i++) {
+    const dp = uvDamagePositions[i];
+    ctx.fillStyle = `rgba(255, 255, 220, ${totalUVDamage * 0.12})`;
+    ctx.beginPath();
+    ctx.arc(dp.x, dp.y, dp.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function renderFrame() {
+  ctx.strokeStyle = 'rgba(240, 199, 94, 0.3)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(15, 15, CANVAS_W - 30, CANVAS_H - 30);
+
+  ctx.strokeStyle = 'rgba(240, 199, 94, 0.15)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(25, 25, CANVAS_W - 50, CANVAS_H - 50);
+}
+
+const env = { light: 500, uv: 5, humidity: 50, temperature: 20 };
+let isPlaying = true;
+let simSpeed = 50;
+let lastFrameTime = 0;
+let lastDE = 0;
+let fadingRate = 0;
+
+function updateUI() {
+  const simYears = deteriorationEngine.simTime;
+  const metrics = deteriorationEngine.computeMetrics(env);
+  const saltSt = deteriorationEngine.getSaltState();
+
+  document.getElementById('simYears').textContent = simYears.toFixed(1) + ' 年';
+
+  document.getElementById('saltLevel').textContent = (saltSt.crystalLevel * 100).toFixed(0) + '%';
+  document.getElementById('efflorescence').textContent = (saltSt.efflorescence * 100).toFixed(0) + '%';
+  document.getElementById('flakingLevel').textContent = (saltSt.flakingLevel * 100).toFixed(0) + '%';
+
+  const deValueEl = document.getElementById('deltaeValue');
+  deValueEl.textContent = metrics.avgDeltaE.toFixed(2);
+  deValueEl.className = 'deltae-value';
+  if (metrics.avgDeltaE > 20) deValueEl.classList.add('critical');
+  else if (metrics.avgDeltaE > 10) deValueEl.classList.add('warn');
+  else deValueEl.classList.add('good');
+
+  document.getElementById('maxDeltaE').textContent = metrics.maxDeltaE.toFixed(2);
+  document.getElementById('minDeltaE').textContent = metrics.minDeltaE.toFixed(2);
+
+  if (simYears > 0.1) {
+    fadingRate = metrics.avgDeltaE / simYears;
+  }
+  document.getElementById('fadingRate').textContent = fadingRate.toFixed(3) + ' ΔE/年';
+
+  const dlEl = document.getElementById('diseaseLevel');
+  dlEl.textContent = metrics.diseaseLevel;
+  dlEl.className = 'metric-val';
+  dlEl.style.color = metrics.diseaseLevelColor;
+
+  const badgeEl = document.getElementById('diseaseBadge');
+  badgeEl.textContent = metrics.diseaseLevel;
+  badgeEl.style.background = metrics.diseaseLevelColor + '33';
+  badgeEl.style.color = metrics.diseaseLevelColor;
+
+  document.getElementById('statusDot').className = 'status-dot' + (isPlaying ? '' : ' paused');
+  document.getElementById('statusText').textContent = isPlaying ? '模拟运行中' : '已暂停';
+
+  updatePigmentGrid();
+  updateRecommendations(metrics, saltSt);
+  updateEnvIndicators();
+}
+
+function updatePigmentGrid() {
+  const grid = document.getElementById('pigmentGrid');
+  grid.innerHTML = '';
+
+  PIGMENTS.forEach(p => {
+    const st = deteriorationEngine.getPigmentState(p.id);
+    const rgb = st.currentRGB;
+    const color = getDeteriorationColor(st.deteriorationLevel);
+    const deColor = st.deltaE > 15 ? '#ff6b6b' : st.deltaE > 8 ? '#ffa94d' : '#69db7c';
+
+    grid.innerHTML += `
+      <div class="pigment-card">
+        <div class="pigment-header">
+          <div class="pigment-swatch" style="background:rgb(${Math.round(rgb[0])},${Math.round(rgb[1])},${Math.round(rgb[2])})"></div>
+          <span class="pigment-name">${p.name}</span>
+          <span class="pigment-de" style="color:${deColor}">ΔE:${st.deltaE.toFixed(1)}</span>
+        </div>
+        <div class="pigment-bar">
+          <div class="pigment-bar-fill" style="width:${(st.deteriorationLevel*100).toFixed(0)}%;background:${color};"></div>
+        </div>
+        <div style="font-size:10px;color:#706040;margin-top:3px;">
+          UV:${(st.uvDamageLevel*100).toFixed(0)}% 盐:${(st.saltDamageLevel*100).toFixed(0)}%
+        </div>
+      </div>
+    `;
+  });
+}
+
+function updateRecommendations(metrics, saltSt) {
+  const recEl = document.getElementById('recommendations');
+  const recs = [];
+
+  if (env.uv > 8) {
+    recs.push({ priority: 'high', icon: '⚠️', text: `紫外线强度过高(${env.uv}%)，建议增加紫外线过滤装置` });
+  }
+  if (env.light > 600) {
+    recs.push({ priority: 'high', icon: '💡', text: `光照强度过高(${env.light}lux)，建议调整至500lux以下` });
+  }
+  if (env.humidity > 70) {
+    recs.push({ priority: 'high', icon: '💧', text: `湿度过高(${env.humidity}%)，建议开启除湿设备` });
+  }
+  if (env.humidity < 40) {
+    recs.push({ priority: 'medium', icon: '🌬️', text: `湿度偏低(${env.humidity}%)，可适当加湿至45-55%` });
+  }
+  if (env.temperature > 28) {
+    recs.push({ priority: 'medium', icon: '🌡️', text: `温度偏高(${env.temperature}°C)，建议控制在20-25°C` });
+  }
+  if (saltSt.efflorescence > 0.3) {
+    recs.push({ priority: 'high', icon: '🧂', text: `酥碱程度严重(${(saltSt.efflorescence*100).toFixed(0)}%)，需紧急处理` });
+  }
+  if (metrics.avgDeltaE > 20) {
+    recs.push({ priority: 'high', icon: '🎨', text: `褪色严重(ΔE=${metrics.avgDeltaE.toFixed(1)})，建议采取保护措施` });
+  }
+
+  if (recs.length === 0) {
+    recEl.innerHTML = `
+      <div class="recommendation-item low">
+        <strong>✓</strong>
+        <span>当前环境参数适宜，请继续保持监测</span>
+      </div>
+    `;
+  } else {
+    recEl.innerHTML = recs.map(r => `
+      <div class="recommendation-item ${r.priority}">
+        <strong>${r.icon}</strong>
+        <span>${r.text}</span>
+      </div>
+    `).join('');
+  }
+}
+
+function updateEnvIndicators() {
+  document.getElementById('envLight').textContent = env.light;
+  document.getElementById('envLightBar').style.width = (env.light / 20) + '%';
+  document.getElementById('envUV').textContent = env.uv + '%';
+  document.getElementById('envUVBar').style.width = (env.uv / 15 * 100) + '%';
+  document.getElementById('envHum').textContent = env.humidity + '%';
+  document.getElementById('envHumBar').style.width = env.humidity + '%';
+  document.getElementById('envTemp').textContent = env.temperature + '°C';
+  document.getElementById('envTempBar').style.width = ((env.temperature - 5) / 40 * 100) + '%';
+}
+
+function gameLoop(timestamp) {
+  if (!lastFrameTime) lastFrameTime = timestamp;
+  let deltaMs = timestamp - lastFrameTime;
+  lastFrameTime = timestamp;
+
+  if (deltaMs > 500) deltaMs = 16;
+
+  if (isPlaying) {
+    const dtYears = (deltaMs / 1000) * simSpeed * 0.6;
+    deteriorationEngine.step(dtYears, env);
+  }
+
+  renderMural();
+  updateUI();
+
+  requestAnimationFrame(gameLoop);
+}
+
+async function runPrediction() {
+  const years = parseInt(document.getElementById('predictYears').value) || 50;
+  const resultEl = document.getElementById('predictResult');
+
+  try {
+    const res = await fetch('/api/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        light: env.light,
+        uv: env.uv,
+        humidity: env.humidity,
+        temperature: env.temperature,
+        target_years: years
+      })
+    });
+    const pred = await res.json();
+
+    let html = `
+      <div style="margin-bottom:8px;padding:8px;background:${pred.summary.overallRiskColor}22;border-radius:4px;border-left:3px solid ${pred.summary.overallRiskColor};">
+        <div style="font-size:13px;font-weight:600;color:${pred.summary.overallRiskColor};">
+          ${pred.targetYears}年后预测: ${pred.summary.overallRisk}
+        </div>
+        <div style="font-size:11px;color:#a08050;margin-top:4px;">
+          预测ΔE: ${pred.summary.avgDeltaE.toFixed(1)} | 盐析: ${(pred.summary.saltLevel*100).toFixed(0)}%
+        </div>
+      </div>
+      <div style="font-size:11px;color:#a08050;margin-bottom:6px;">各颜料预测风险:</div>
+    `;
+
+    Object.keys(pred.predictions).forEach(pid => {
+      const p = pred.predictions[pid];
+      const color = p.riskLevel === '极高' ? '#ff6b6b' : p.riskLevel === '高' ? '#ffa94d' : p.riskLevel === '中' ? '#ffd43b' : '#69db7c';
+      html += `
+        <div class="predict-item">
+          <span>${p.name}</span>
+          <span style="color:${color}">${p.riskLevel}风险 (ΔE:${p.predictedDeltaE.toFixed(1)})</span>
+        </div>
+      `;
+    });
+
+    if (pred.recommendations.length > 0) {
+      html += `<div style="font-size:11px;color:#a08050;margin:8px 0 4px;">保护建议:</div>`;
+      pred.recommendations.forEach(r => {
+        const color = r.priority === 'high' ? '#ff6b6b' : r.priority === 'medium' ? '#ffa94d' : '#69db7c';
+        html += `<div style="font-size:11px;color:${color};padding:2px 0;">• ${r.text}</div>`;
+      });
+    }
+
+    resultEl.innerHTML = html;
+    showToast('预测完成');
+  } catch (e) {
+    resultEl.innerHTML = `<div style="color:#ff6b6b;font-size:11px;">预测失败，请确保后端服务运行</div>`;
+  }
+}
+
+async function saveSnapshot() {
+  const metrics = deteriorationEngine.computeMetrics(env);
+  const simYears = deteriorationEngine.simTime;
+  const desc = `模拟${simYears.toFixed(1)}年 | ΔE=${metrics.avgDeltaE.toFixed(1)} | 光${env.light}lux UV${env.uv}% 湿${env.humidity}%`;
+  const fullDesc = `ΔE_avg=${metrics.avgDeltaE.toFixed(2)} ΔE_max=${metrics.maxDeltaE.toFixed(2)} | ${metrics.diseaseLevel} | ${desc}`;
+
+  try {
+    const envRes = await fetch('/api/environment', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        light_intensity: env.light,
+        humidity: env.humidity,
+        temperature: env.temperature,
+        sim_years: simYears
+      })
+    });
+    const envData = await envRes.json();
+
+    const snapRes = await fetch('/api/snapshots', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        env_record_id: envData.id,
+        pigment_data: deteriorationEngine.getAllPigmentStates(),
+        metrics: metrics,
+        sim_years: simYears,
+        description: fullDesc
+      })
+    });
+    const snapData = await snapRes.json();
+    showToast('快照已保存 (ID: ' + snapData.id + ')');
+    loadSnapshots();
+  } catch (e) {
+    const localKey = 'dunhuang_snap_' + Date.now();
+    const snapObj = {
+      id: localKey,
+      pigment_data: JSON.parse(JSON.stringify(deteriorationEngine.getAllPigmentStates())),
+      metrics: metrics,
+      sim_years: simYears,
+      description: fullDesc,
+      created_at: new Date().toLocaleString()
+    };
+    let local = JSON.parse(localStorage.getItem('dunhuang_snapshots') || '[]');
+    local.unshift(snapObj);
+    if (local.length > 20) local = local.slice(0, 20);
+    localStorage.setItem('dunhuang_snapshots', JSON.stringify(local));
+    showToast('快照已保存到本地');
+    loadSnapshots();
+  }
+}
+
+function exportData() {
+  const data = {
+    exportTime: new Date().toISOString(),
+    simulation: {
+      time: deteriorationEngine.simTime,
+      environment: { ...env }
+    },
+    metrics: deteriorationEngine.computeMetrics(env),
+    pigments: deteriorationEngine.getAllPigmentStates(),
+    saltState: deteriorationEngine.getSaltState()
+  };
+
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `dunhuang_simulation_${Date.now()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('数据已导出');
+}
+
+async function loadSnapshots() {
+  const listEl = document.getElementById('snapshotList');
+  listEl.innerHTML = '';
+  try {
+    const res = await fetch('/api/snapshots');
+    const snaps = await res.json();
+    snaps.forEach(s => {
+      const item = document.createElement('div');
+      item.className = 'snapshot-item';
+      const metrics = s.metrics ? (typeof s.metrics === 'string' ? JSON.parse(s.metrics) : s.metrics) : null;
+      const statsLine = metrics ?
+        `ΔE_avg:${metrics.avgDeltaE?.toFixed(1) || '-'} | ${metrics.diseaseLevel || ''}` :
+        '点击查看';
+      item.innerHTML = `<div class="snap-desc">${s.description || '快照 #' + s.id}</div>
+        <div class="snap-stats">${statsLine}</div>
+        <div class="snap-time">${s.sim_years?.toFixed(1) || 0}年 | ${s.created_at || ''}</div>`;
+      item.addEventListener('click', () => restoreSnapshot(s));
+      listEl.appendChild(item);
+    });
+  } catch (e) {
+    const local = JSON.parse(localStorage.getItem('dunhuang_snapshots') || '[]');
+    local.forEach(s => {
+      const item = document.createElement('div');
+      item.className = 'snapshot-item';
+      const statsLine = s.metrics ?
+        `ΔE_avg:${s.metrics.avgDeltaE.toFixed(1)} | ${s.metrics.diseaseLevel}` :
+        '点击查看';
+      item.innerHTML = `<div class="snap-desc">${s.description}</div>
+        <div class="snap-stats">${statsLine}</div>
+        <div class="snap-time">${s.sim_years}年 | ${s.created_at}</div>`;
+      item.addEventListener('click', () => restoreSnapshot(s));
+      listEl.appendChild(item);
+    });
+  }
+}
+
+function restoreSnapshot(snap) {
+  try {
+    deteriorationEngine.reset();
+    generateBaseTexture();
+    const data = typeof snap.pigment_data === 'string' ? JSON.parse(snap.pigment_data) : snap.pigment_data;
+    Object.keys(data).forEach(k => {
+      const st = deteriorationEngine.getPigmentState(k);
+      if (st) {
+        Object.assign(st, data[k]);
+      }
+    });
+    updateUI();
+    showToast('已恢复快照');
+  } catch (e) {
+    showToast('恢复快照失败');
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function applyPreset(preset) {
+  const presets = {
+    ideal: { light: 200, uv: 2, humidity: 50, temperature: 20 },
+    museum: { light: 500, uv: 5, humidity: 55, temperature: 22 },
+    highuv: { light: 1500, uv: 14, humidity: 40, temperature: 30 },
+    highhum: { light: 300, uv: 4, humidity: 85, temperature: 25 }
+  };
+  const p = presets[preset];
+  if (p) {
+    env.light = p.light;
+    env.uv = p.uv;
+    env.humidity = p.humidity;
+    env.temperature = p.temperature;
+
+    document.getElementById('lightSlider').value = p.light;
+    document.getElementById('lightVal').textContent = p.light + ' lux';
+    document.getElementById('uvSlider').value = p.uv;
+    document.getElementById('uvVal').textContent = p.uv + '%';
+    document.getElementById('humiditySlider').value = p.humidity;
+    document.getElementById('humidityVal').textContent = p.humidity + '%';
+    document.getElementById('tempSlider').value = p.temperature;
+    document.getElementById('tempVal').textContent = p.temperature + '°C';
+
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === preset));
+    showToast('已应用预设');
+  }
+}
+
+function init() {
+  initMuralRegions();
+  generateBaseTexture();
+  bindEvents();
+
+  document.querySelectorAll('.speed-btns .btn').forEach(btn => {
+    if (parseInt(btn.dataset.speed) === simSpeed) {
+      btn.classList.add('active');
+    } else {
+      btn.classList.remove('active');
+    }
+  });
+
+  lastFrameTime = 0;
+  updateUI();
+  loadSnapshots();
+  requestAnimationFrame(gameLoop);
+}
+
+function bindEvents() {
+  const lightSlider = document.getElementById('lightSlider');
+  const uvSlider = document.getElementById('uvSlider');
+  const humiditySlider = document.getElementById('humiditySlider');
+  const tempSlider = document.getElementById('tempSlider');
+
+  if (lightSlider) {
+    lightSlider.addEventListener('input', () => {
+      env.light = parseInt(lightSlider.value);
+      document.getElementById('lightVal').textContent = env.light + ' lux';
+    });
+  }
+  if (uvSlider) {
+    uvSlider.addEventListener('input', () => {
+      env.uv = parseInt(uvSlider.value);
+      document.getElementById('uvVal').textContent = env.uv + '%';
+    });
+  }
+  if (humiditySlider) {
+    humiditySlider.addEventListener('input', () => {
+      env.humidity = parseInt(humiditySlider.value);
+      document.getElementById('humidityVal').textContent = env.humidity + '%';
+    });
+  }
+  if (tempSlider) {
+    tempSlider.addEventListener('input', () => {
+      env.temperature = parseInt(tempSlider.value);
+      document.getElementById('tempVal').textContent = env.temperature + '°C';
+    });
+  }
+
+  document.getElementById('btnPlay').addEventListener('click', () => { isPlaying = true; });
+  document.getElementById('btnPause').addEventListener('click', () => { isPlaying = false; });
+  document.getElementById('btnReset').addEventListener('click', () => {
+    isPlaying = false;
+    deteriorationEngine.reset();
+    generateBaseTexture();
+    updateUI();
+    showToast('模拟已重置');
+  });
+
+  document.querySelectorAll('.speed-btns .btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.speed-btns .btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      simSpeed = parseInt(btn.dataset.speed);
+    });
+  });
+
+  document.querySelectorAll('.view-toggle button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.view-toggle button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      viewMode = btn.dataset.view;
+    });
+  });
+
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+  });
+
+  document.getElementById('btnSnapshot').addEventListener('click', saveSnapshot);
+  document.getElementById('btnExport').addEventListener('click', exportData);
+  document.getElementById('btnPredict').addEventListener('click', runPrediction);
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+
+})();
+</script>
+
+</body>
+</html>
